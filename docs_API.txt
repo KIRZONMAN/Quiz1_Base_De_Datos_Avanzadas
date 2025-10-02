@@ -1,0 +1,162 @@
+
+KZMovies API – Documentación (docs_API.txt)
+
+
+Proyecto
+
+API REST para gestionar películas en la base de datos de KZMovies
+
+Estructura de carpetas
+
+- index.js
+- app.js 
+- routes/peliculas.routes.js
+- controllers/peliculas.controller.js
+- models/pelicula.model.js
+- .env
+
+Variables de entorno (.env)
+
+PORT=3000
+DB_HOST=mongodb+srv://<USER>:<PASS>@<CLUSTER>.mongodb.net/KZMovies?retryWrites=true&w=majority&appName=<APPNAME>
+PELICULAS_COLLECTION=Peliculas
+
+Notas:
+- Incluye KZMovies en la URI para seleccionar la base correcta.
+- Si la contraseña contiene símbolos especiales (@/?#& …), URL-encódalos.
+- `PELICULAS_COLLECTION` debe coincidir EXACTAMENTE con el nombre de la colección en Atlas/Compass (respetar mayúsculas).
+
+Instalación y ejecución
+
+1) Instalar dependencias
+   npm i express mongoose dotenv
+
+2) Ejecutar en desarrollo
+   npm run dev
+   # o
+   node index.js
+
+3) Verificar conexión
+   GET http://localhost:3000/health
+   Respuesta esperada: { "ok": true, "db": "KZMovies" }
+
+Modelo (Película)
+
+Colección: valor de `PELICULAS_COLLECTION` (por defecto "peliculas").
+
+Campos:
+- titulo        (String, requerido)
+- genero        ([String], requerido)
+- año           (Number, requerido, >= 1800)
+- director      (String, opcional)
+- duracion      (Number, opcional, >= 1)
+- calificacion  (Number, opcional, 0..10)
+- createdAt / updatedAt (estos son automaticos)
+
+
+Rutas:
+Base URL: http://localhost:3000
+
+1) Healthcheck (solamente por motivos de seguridad)
+   GET /health
+   -> 200 { ok: true, db: "KZMovies" }
+
+2) Listar películas (con filtros y paginación)
+   GET /api/peliculas
+   Query params (opcionales):
+     - genero=String 
+     - director=String
+     - q=String
+     - añoMin / anioMin=Number
+     - añoMax / anioMax=Number
+     - limit=Number (1..100, default 50)
+     - page=Number  (>=1, default 1)
+
+
+   Respuesta (200):
+   {
+     "total": Number,
+     "page": Number,
+     "pages": Number,
+     "items": [ { ...pelicula } ]
+   }
+
+
+
+3) Obtener película por id
+   GET /api/peliculas/:id
+   Respuestas:
+     - caso 200: documento
+     - caso 400: { "error": "invalid_id" }
+     - caso 404: { "error": "not_found" }
+
+
+
+4) Crear película
+   POST /api/peliculas
+   Body (JSON, requeridos: titulo, año/anio, genero[]):
+   {
+     "titulo": "Transformers",
+     "anio": 2007,
+     "genero": ["Acción", "Ciencia Ficción"],
+     "director": "Michael Bay",
+     "duracion": 144,
+     "calificacion": 7.0
+   }
+
+
+   Respuestas:
+     - caso 201: { "_id": "ObjectId" }
+     - caso 400: { "error": "titulo, año (number) y genero (array) son requeridos" }
+
+5) Actualizar película (reemplazo “completo”)
+   PUT /api/peliculas/:id
+   Body (JSON) – enviar campos requeridos completos (como en POST).
+   Respuestas:
+     - caso 200: documento actualizado
+     - caso 400: { "error": "invalid_id" } o validación de campos
+     - caso 404: { "error": "not_found" }
+
+6) Eliminar película
+   DELETE /api/peliculas/:id
+   Respuestas:
+     - caso 204: sin contenido
+     - caso 400: { "error": "invalid_id" }
+     - caso 404: { "error": "not_found" }
+
+Formato de error
+
+- 400 Bad Request:
+  { "error": "invalid_id" }
+  o
+  { "error": "titulo, año (number) y genero (array) son requeridos" }
+
+- 404 Not Found:
+  { "error": "not_found" }
+
+- 500 Internal Server Error:
+  { "error": "internal_error", "detail": "<mensaje>" }
+
+Pruebas:
+
+Health
+GET http://localhost:3000/health
+
+# Crear
+POST http://localhost:3000/api/peliculas 
+  
+body: '{"titulo":"Transformers","anio":2007,"genero":["Acción","Ciencia Ficción"],"director":"Michael Bay","duracion":144,"calificacion":7.0}'
+
+# Listar
+url "http://localhost:3000/api/peliculas?q=transformers&director=Michael%20Bay&añoMin=2005&añoMax=2010&limit=10&page=1"
+
+# Obtener por id
+url http://localhost:3000/api/peliculas/<ID>
+
+# Actualizar
+url -X PUT http://localhost:3000/api/peliculas/<ID> \
+  body:  '{"titulo":"Transformers (Editada)","anio":2007,"genero":["Acción","Ciencia Ficción","Aventura"],"director":"Michael Bay","duracion":145,"calificacion":7.1}'
+
+# Eliminar
+url DELETE http://localhost:3000/api/peliculas/<ID>
+
